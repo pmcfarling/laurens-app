@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Doggy Daycare">
+  <title>Doggy Daycare</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+
+    body {
+      font-family: 'Arial Rounded MT Bold', 'Nunito', Arial, sans-serif;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: space-between;
+      height: 100vh; overflow: hidden; padding: 8px;
+      transition: background 0.6s;
+    }
+
+    /* === ROOM BACKGROUNDS === */
+    body.room-living   { background: linear-gradient(180deg, #FFD4A8 0%, #FFECD2 100%); }
+    body.room-kitchen  { background: linear-gradient(180deg, #FFDEE9 0%, #FFF5E4 100%); }
+    body.room-bedroom  { background: linear-gradient(180deg, #2C3E6B 0%, #4A5899 60%, #6B73A8 100%); }
+    body.room-bathroom { background: linear-gradient(180deg, #B8E6F0 0%, #E0F7FA 100%); }
+    body.room-backyard { background: linear-gradient(180deg, #87CEEB 0%, #98D982 60%, #7BC96A 100%); }
+    body.room-gameroom { background: linear-gradient(180deg, #E8D5F5 0%, #F0E0FF 50%, #FFD6F0 100%); }
+
+    /* === TOP BAR === */
+    .top-bar { display:flex; align-items:center; gap:15px; flex-wrap:wrap; justify-content:center; width:100%; }
+
+    .status-bars { display:flex; gap:15px; flex-wrap:wrap; justify-content:center; }
+    .stat { display:flex; align-items:center; gap:4px; font-size:1rem; }
+    .stat-icon { font-size:1.2rem; }
+    .stat-bar { width:65px; height:14px; background:rgba(255,255,255,0.5); border-radius:10px; overflow:hidden; border:2px solid rgba(0,0,0,0.12); }
+    .stat-fill { height:100%; border-radius:10px; transition:width 0.5s ease, background 0.5s; }
+    .stat-fill.hunger { background:#FF6B6B; }
+    .stat-fill.happiness { background:#FFD93D; }
+    .stat-fill.energy { background:#6BCB77; }
+    .stat-fill.sleepy { background:#9B8EC4; }
+    .stat-fill.clean { background:#5BC0DE; }
+    .stat-fill.thirsty { background:#4A9BD9; }
+
+    .room-label { font-size:1.1rem; font-weight:bold; color:#555; background:rgba(255,255,255,0.6); padding:4px 12px; border-radius:10px; }
+    .want-label { font-size:1rem; font-weight:bold; color:white; background:#FF6B9D; padding:4px 14px; border-radius:10px; animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+
+    /* === ROOM SCENE === */
+    .room-scene {
+      flex: 1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+      width:100%; position:relative; min-height:0; overflow:hidden;
+    }
+
+    body.room-bedroom .pet-name { color:#ddd; }
+
+    .room-view {
+      width:100%; max-width:700px; max-height:100%; aspect-ratio: 7/5;
+    }
+
+    .pet-name { font-size:2.4rem; color:#333; letter-spacing:2px; text-shadow:2px 2px 0 rgba(255,255,255,0.5); }
+
+    .pet-container { position:relative; display:none; }
+
+    .pet { cursor:pointer; transition:transform 0.2s; width:240px; height:250px; }
+    #petGroup { transform-origin: center center; }
+    #petGroup.bounce { animation:bounce 0.5s ease; }
+    #petGroup.wiggle { animation:wiggle 0.5s ease; }
+    #petGroup.spin { animation:spin 0.6s ease; }
+    #petGroup.backflip { animation:backflip 0.8s ease; }
+    #petGroup.sleepy { animation:sleepy 2s ease-in-out infinite; }
+    #petGroup.shake { animation:shake 0.4s ease; }
+
+    .poop { font-size:3rem; position:absolute; right:-40px; bottom:0; display:none; animation:poopAppear 0.3s ease; }
+    .poop.show { display:block; }
+
+    .speech-bubble {
+      background:white; border-radius:18px; padding:10px 20px; font-size:1.3rem; color:#333;
+      min-height:44px; display:flex; align-items:center; justify-content:center;
+      box-shadow:0 4px 15px rgba(0,0,0,0.1); opacity:0; transition:opacity 0.3s; max-width:90vw;
+    }
+    .speech-bubble.show { opacity:1; }
+
+    .type-area { display:none; flex-direction:column; align-items:center; gap:6px; }
+    .type-area.show { display:flex; }
+    .type-area input {
+      font-size:1.4rem; padding:8px 18px; border-radius:15px; border:3px solid #FF6B9D;
+      text-align:center; outline:none; width:240px; font-family:inherit;
+    }
+    .type-area input:focus { border-color:#FF3377; box-shadow:0 0 10px rgba(255,107,157,0.3); }
+    .type-hint { font-size:1rem; color:#555; font-weight:bold; }
+
+    /* === ACTION BUTTONS === */
+    .buttons { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding:0 8px; }
+    .btn {
+      font-size:1rem; padding:9px 14px; border:none; border-radius:13px; cursor:pointer;
+      background:#FF6B9D; color:white; font-family:inherit;
+      box-shadow:0 3px 8px rgba(0,0,0,0.15); transition:transform 0.1s, background 0.2s;
+    }
+    .btn:active { transform:scale(0.95); }
+    .btn:hover { background:#FF3377; }
+    .btn.clean-btn { background:#8B6914; }
+    .btn.trick-btn { background:#9B59B6; }
+    .btn.bath-btn { background:#4AADCC; }
+
+    /* === ELEVATOR === */
+    .elevator {
+      display:flex; align-items:center; gap:8px; padding:4px 8px;
+    }
+    .elevator-shaft {
+      display:flex; flex-direction:column-reverse; gap:3px; background:rgba(0,0,0,0.15); padding:5px; border-radius:10px;
+    }
+    .floor-btn {
+      font-size:0.85rem; padding:6px 10px; border:none; border-radius:8px; cursor:pointer;
+      background:rgba(255,255,255,0.7); color:#555; font-family:inherit; min-width:70px;
+      box-shadow:0 1px 4px rgba(0,0,0,0.1); transition:all 0.2s;
+    }
+    .floor-btn:active { transform:scale(0.95); }
+    .floor-btn.active { background:#FFD700; color:#333; font-weight:bold; box-shadow:0 2px 8px rgba(0,0,0,0.2); }
+    .elevator-display {
+      background:#222; color:#FFD700; font-size:1.4rem; font-weight:bold; padding:6px 14px;
+      border-radius:8px; font-family:'Courier New',monospace; text-align:center; min-width:50px;
+      box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .elevator-label { font-size:0.8rem; color:#666; font-weight:bold; text-align:center; }
+    .elevator-arrows { font-size:1.2rem; color:#888; }
+    .elevator-moving { animation: elevatorDing 0.3s ease; }
+    @keyframes elevatorDing { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+
+    /* Animations */
+    .zzz { position:absolute; font-size:2rem; pointer-events:none; animation:zzzFloat 2s ease forwards; }
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 30%{transform:translateY(-60px)} 50%{transform:translateY(-30px)} 70%{transform:translateY(-45px)} }
+    @keyframes wiggle { 0%,100%{transform:rotate(0)} 20%{transform:rotate(-15deg)} 40%{transform:rotate(15deg)} 60%{transform:rotate(-10deg)} 80%{transform:rotate(10deg)} }
+    @keyframes spin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+    @keyframes backflip { 0%{transform:translateY(0) rotate(0)} 50%{transform:translateY(-80px) rotate(180deg)} 100%{transform:translateY(0) rotate(360deg)} }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-10px)} 40%{transform:translateX(10px)} 60%{transform:translateX(-8px)} 80%{transform:translateX(8px)} }
+    @keyframes sleepy { 0%,100%{transform:translateY(0)} 50%{transform:translateY(5px)} }
+    @keyframes poopAppear { 0%{transform:scale(0)} 50%{transform:scale(1.3)} 100%{transform:scale(1)} }
+    @keyframes zzzFloat { 0%{opacity:1;transform:translateY(0) translateX(0)} 100%{opacity:0;transform:translateY(-80px) translateX(30px)} }
+    .yum { position:fixed; font-size:3rem; font-weight:bold; color:#FF6B9D; pointer-events:none; animation:floatUp 1s ease forwards; }
+    @keyframes floatUp { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-120px) scale(1.5)} }
+    .confetti { position:fixed; font-size:2rem; pointer-events:none; animation:confettiFall 1.5s ease forwards; }
+    @keyframes confettiFall { 0%{opacity:1;transform:translateY(0) rotate(0)} 100%{opacity:0;transform:translateY(200px) rotate(720deg)} }
+  </style>
+</head>
+<body class="room-living">
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="status-bars">
+      <div class="stat"><span class="stat-icon">🍕</span><div class="stat-bar"><div class="stat-fill hunger" id="hungerBar" style="width:70%"></div></div></div>
+      <div class="stat"><span class="stat-icon">😊</span><div class="stat-bar"><div class="stat-fill happiness" id="happyBar" style="width:80%"></div></div></div>
+      <div class="stat"><span class="stat-icon">⚡</span><div class="stat-bar"><div class="stat-fill energy" id="energyBar" style="width:90%"></div></div></div>
+      <div class="stat"><span class="stat-icon">😴</span><div class="stat-bar"><div class="stat-fill sleepy" id="sleepyBar" style="width:90%"></div></div></div>
+      <div class="stat"><span class="stat-icon">🛁</span><div class="stat-bar"><div class="stat-fill clean" id="cleanBar" style="width:85%"></div></div></div>
+      <div class="stat"><span class="stat-icon">💧</span><div class="stat-bar"><div class="stat-fill thirsty" id="thirstyBar" style="width:80%"></div></div></div>
+    </div>
+    <div class="room-label" id="roomLabel">🛋️ Living Room</div>
+    <div class="want-label" id="wantLabel">Babett wants: 🛋️ Living Room</div>
+  </div>
+
+  <!-- ROOM SCENE -->
+  <div class="room-scene">
+    <div class="pet-name">Babett</div>
+    <svg class="room-view" id="roomView" viewBox="0 0 700 500" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="headClip"><rect x="0" y="0" width="164" height="128" rx="58"/></clipPath>
+        <clipPath id="bodyClip"><ellipse cx="75" cy="0" rx="65" ry="48"/></clipPath>
+      </defs>
+      <!-- Room furniture goes here -->
+      <g id="furnitureBack"></g>
+      <!-- Babett -->
+      <g id="petGroup" transform="translate(275, 160) scale(0.7)">
+        <ellipse cx="150" cy="318" rx="65" ry="8" fill="rgba(0,0,0,0.08)"/>
+        <ellipse cx="150" cy="265" rx="65" ry="48" fill="#F5F0E8" stroke="#333" stroke-width="2.5"/>
+        <ellipse cx="150" cy="258" rx="38" ry="38" fill="white"/>
+        <g transform="translate(75,217)" clip-path="url(#bodyClip)">
+          <ellipse cx="30" cy="45" rx="18" ry="14" fill="#A0784A" opacity="0.55" transform="rotate(-15 30 45)"/>
+          <ellipse cx="107" cy="58" rx="13" ry="10" fill="#A0784A" opacity="0.45" transform="rotate(10 107 58)"/>
+        </g>
+        <ellipse cx="108" cy="305" rx="16" ry="14" fill="#F5F0E8" stroke="#333" stroke-width="2"/>
+        <ellipse cx="192" cy="305" rx="16" ry="14" fill="#F5F0E8" stroke="#333" stroke-width="2"/>
+        <ellipse cx="150" cy="215" rx="42" ry="22" fill="#F5F0E8"/>
+        <rect x="38" y="45" width="55" height="52" rx="22" ry="18" fill="#F5F0E8" stroke="#333" stroke-width="2.5" transform="rotate(-10 65 71)"/>
+        <rect x="46" y="51" width="39" height="36" rx="16" ry="13" fill="#FFB5B5" opacity="0.7" transform="rotate(-10 65 69)"/>
+        <rect x="207" y="45" width="55" height="52" rx="22" ry="18" fill="#F5F0E8" stroke="#333" stroke-width="2.5" transform="rotate(10 235 71)"/>
+        <rect x="215" y="51" width="39" height="36" rx="16" ry="13" fill="#FFB5B5" opacity="0.7" transform="rotate(10 235 69)"/>
+        <rect x="68" y="82" width="164" height="128" rx="58" fill="#F5F0E8" stroke="#333" stroke-width="2.5"/>
+        <g transform="translate(68,82)" clip-path="url(#headClip)">
+          <ellipse cx="47" cy="53" rx="28" ry="24" fill="#A0784A" transform="rotate(-5 47 53)"/>
+          <ellipse cx="122" cy="23" rx="16" ry="13" fill="#A0784A" opacity="0.4" transform="rotate(15 122 23)"/>
+          <ellipse cx="127" cy="78" rx="10" ry="8" fill="#A0784A" opacity="0.3" transform="rotate(-10 127 78)"/>
+        </g>
+        <ellipse cx="78" cy="165" rx="20" ry="18" fill="#EDE6D8"/>
+        <ellipse cx="222" cy="165" rx="20" ry="18" fill="#EDE6D8"/>
+        <path d="M 108 118 Q 150 110 192 118" stroke="#D4CBBA" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        <path d="M 113 125 Q 150 118 187 125" stroke="#D4CBBA" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <circle cx="118" cy="143" r="18" fill="white" stroke="#333" stroke-width="2.5"/>
+        <circle cx="182" cy="143" r="18" fill="white" stroke="#333" stroke-width="2.5"/>
+        <circle cx="122" cy="142" r="11" fill="#1a1a1a"/>
+        <circle cx="186" cy="142" r="11" fill="#1a1a1a"/>
+        <circle cx="127" cy="137" r="5" fill="white"/>
+        <circle cx="191" cy="137" r="5" fill="white"/>
+        <ellipse cx="150" cy="170" rx="20" ry="13" fill="#1a1a1a"/>
+        <ellipse cx="142" cy="170" rx="6" ry="5" fill="#444"/>
+        <ellipse cx="158" cy="170" rx="6" ry="5" fill="#444"/>
+        <line x1="150" y1="181" x2="150" y2="187" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M 118 190 Q 134 202 150 190 Q 166 202 182 190" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="168" cy="200" rx="11" ry="8" fill="#FF7B9C" stroke="#E8668A" stroke-width="1"/>
+        <path d="M 213 252 Q 232 238 228 256" stroke="#333" stroke-width="4" fill="#F5F0E8" stroke-linecap="round">
+          <animateTransform attributeName="transform" type="rotate" values="-8 213 252;12 213 252;-8 213 252" dur="0.3s" repeatCount="indefinite"/>
+        </path>
+      </g>
+      <!-- Owner girl - slides in from right -->
+      <g id="ownerGroup" transform="translate(700, 120) scale(0.6)" style="transition: transform 0.6s ease;">
+        <!-- Blonde hair (back) -->
+        <ellipse cx="150" cy="60" rx="55" ry="55" fill="#F5D76E"/>
+        <rect x="95" y="60" width="110" height="80" rx="0" fill="#F5D76E"/>
+        <!-- Head -->
+        <circle cx="150" cy="65" r="45" fill="#FFDAB9"/>
+        <!-- Blonde bangs -->
+        <path d="M 108 50 Q 120 25 150 30 Q 180 25 192 50 Q 185 35 150 38 Q 115 35 108 50 Z" fill="#F5D76E"/>
+        <ellipse cx="115" cy="48" rx="12" ry="15" fill="#F5D76E"/>
+        <ellipse cx="185" cy="48" rx="12" ry="15" fill="#F5D76E"/>
+        <!-- Blue eyes -->
+        <circle cx="135" cy="62" r="8" fill="white" stroke="#333" stroke-width="1.5"/>
+        <circle cx="165" cy="62" r="8" fill="white" stroke="#333" stroke-width="1.5"/>
+        <circle cx="136" cy="62" r="5" fill="#4A90D9"/>
+        <circle cx="166" cy="62" r="5" fill="#4A90D9"/>
+        <circle cx="134" cy="60" r="2" fill="#1a1a1a"/>
+        <circle cx="164" cy="60" r="2" fill="#1a1a1a"/>
+        <circle cx="138" cy="58" r="2" fill="white"/>
+        <circle cx="168" cy="58" r="2" fill="white"/>
+        <!-- Smile -->
+        <path d="M 138 78 Q 150 90 162 78" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <!-- Pink cheeks -->
+        <circle cx="125" cy="75" r="6" fill="#FFB5B5" opacity="0.5"/>
+        <circle cx="175" cy="75" r="6" fill="#FFB5B5" opacity="0.5"/>
+        <!-- Nose -->
+        <circle cx="150" cy="72" r="3" fill="#F0C0A0"/>
+        <!-- Body - pink shirt -->
+        <rect x="115" y="105" width="70" height="80" rx="15" fill="#FF6B9D"/>
+        <!-- Arms -->
+        <rect x="80" y="110" width="40" height="16" rx="8" fill="#FFDAB9" id="ownerLeftArm"/>
+        <rect x="180" y="110" width="40" height="16" rx="8" fill="#FFDAB9" id="ownerRightArm"/>
+        <!-- Hands -->
+        <circle cx="78" cy="118" r="10" fill="#FFDAB9" id="ownerLeftHand"/>
+        <circle cx="222" cy="118" r="10" fill="#FFDAB9" id="ownerRightHand"/>
+        <!-- Skirt -->
+        <path d="M 115 175 L 105 220 L 195 220 L 185 175 Z" fill="#9B59B6" rx="5"/>
+        <!-- Legs -->
+        <rect x="120" y="215" width="16" height="50" rx="6" fill="#FFDAB9"/>
+        <rect x="164" y="215" width="16" height="50" rx="6" fill="#FFDAB9"/>
+        <!-- Shoes -->
+        <ellipse cx="128" cy="268" rx="14" ry="8" fill="#FF6B9D"/>
+        <ellipse cx="172" cy="268" rx="14" ry="8" fill="#FF6B9D"/>
+        <!-- Hair bow -->
+        <circle cx="190" cy="35" r="8" fill="#FF6B9D"/>
+        <circle cx="198" cy="30" r="6" fill="#FF6B9D"/>
+        <circle cx="182" cy="30" r="6" fill="#FF6B9D"/>
+      </g>
+      <!-- Furniture in front of pet (like tub rim, couch arm) -->
+      <g id="furnitureFront"></g>
+      <!-- Poop -->
+      <g id="poopG" style="display:none">
+        <text x="520" y="420" font-size="50">💩</text>
+      </g>
+    </svg>
+    <div class="speech-bubble" id="speech"></div>
+    <div class="type-area" id="typeArea">
+      <div class="type-hint" id="typeHint">Type what Babett wants!</div>
+      <input type="text" id="typeInput" autocomplete="off" autocapitalize="off">
+    </div>
+  </div>
+
+  <!-- ACTION BUTTONS (change per room) -->
+  <div class="buttons" id="actionButtons"></div>
+
+  <!-- ROOM NAVIGATION -->
+  <!-- ELEVATOR -->
+  <div class="elevator">
+    <div>
+      <div class="elevator-label">ELEVATOR</div>
+      <div class="elevator-display" id="elevatorDisplay">1</div>
+      <div class="elevator-arrows">▲ ▼</div>
+    </div>
+    <div class="elevator-shaft">
+      <button class="floor-btn" onclick="goFloor('backyard')">G 🌳 Yard</button>
+      <button class="floor-btn active" onclick="goFloor('living')">1 🛋️ Living</button>
+      <button class="floor-btn" onclick="goFloor('kitchen')">2 🍳 Kitchen</button>
+      <button class="floor-btn" onclick="goFloor('bedroom')">3 🛏️ Bedroom</button>
+      <button class="floor-btn" onclick="goFloor('bathroom')">4 🛁 Bath</button>
+      <button class="floor-btn" onclick="goFloor('gameroom')">5 🎮 Games</button>
+    </div>
+  </div>
+
+  <script>
+    const pet = document.getElementById('petGroup');
+    const speech = document.getElementById('speech');
+    const typeArea = document.getElementById('typeArea');
+    const typeInput = document.getElementById('typeInput');
+    const typeHint = document.getElementById('typeHint');
+    const poopG = document.getElementById('poopG');
+    const hungerBar = document.getElementById('hungerBar');
+    const happyBar = document.getElementById('happyBar');
+    const energyBar = document.getElementById('energyBar');
+    const sleepyBar = document.getElementById('sleepyBar');
+    const cleanBar = document.getElementById('cleanBar');
+    const thirstyBar = document.getElementById('thirstyBar');
+    const roomLabel = document.getElementById('roomLabel');
+    const furnitureBack = document.getElementById('furnitureBack');
+    const furnitureFront = document.getElementById('furnitureFront');
+    const petGroup = document.getElementById('petGroup');
+    const actionButtons = document.getElementById('actionButtons');
+
+    let currentAction = null;
+    let targetWord = '';
+    let poopCount = 0;
+    let isSleeping = false;
+    let currentRoom = 'living';
+
+    let hunger = 70, happiness = 80, energy = 90, sleepiness = 90, cleanliness = 85, thirst = 80;
+
+    // Room configs
+    const rooms = {
+      living: {
+        label: '🛋️ Living Room',
+        decor: '🪴 🖼️ 🛋️ 📺 🪴',
+        buttons: [
+          {text:'Pet 🤗', fn:'startPet', cls:''},
+          {text:'Hug 🫂', fn:'startHug', cls:''},
+          {text:'Tap 👆', fn:'tapPet', cls:''},
+        ],
+        enter: "Ahh, the couch! So comfy!",
+      },
+      kitchen: {
+        label: '🍳 Kitchen',
+        decor: '🍳 🥘 🍕 🧁 🍪',
+        buttons: [
+          {text:'Feed 🍕', fn:'startFeed', cls:''},
+          {text:'Treat 🍪', fn:'startTreat', cls:''},
+          {text:'Water 💧', fn:'startWater', cls:''},
+        ],
+        enter: "*sniff sniff* Something smells GOOD!",
+      },
+      bedroom: {
+        label: '🛏️ Bedroom',
+        decor: '🌙 ⭐ 🛏️ 🧸 🌙',
+        buttons: [
+          {text:'Sleep 😴', fn:'startSleep', cls:''},
+          {text:'Pet 🤗', fn:'startPet', cls:''},
+          {text:'Hug 🫂', fn:'startHug', cls:''},
+        ],
+        enter: "*yaaawn* It's so cozy in here...",
+      },
+      bathroom: {
+        label: '🛁 Bathroom',
+        decor: '🧴 🛁 🚿 🧽 🪥',
+        buttons: [
+          {text:'Bath 🛁', fn:'startBath', cls:'bath-btn'},
+        ],
+        enter: "Bath time? BATH TIME?!",
+      },
+      backyard: {
+        label: '🌳 Backyard',
+        decor: '🌸 🦋 🌳 🌺 ☀️',
+        buttons: [
+          {text:'Play 🎾', fn:'startPlay', cls:''},
+          {text:'Fetch 🦴', fn:'startFetch', cls:''},
+          {text:'Dig 🕳️', fn:'startDig', cls:''},
+        ],
+        enter: "OUTSIDE!! BEST DAY EVER!!",
+      },
+      gameroom: {
+        label: '🎮 Game Room',
+        decor: '🎪 🎯 🎲 🏆 🎮',
+        buttons: [
+          {text:'Catch Treats 🦴', fn:'startCatchGame', cls:'trick-btn'},
+          {text:'Memory Match 🧠', fn:'startMemoryGame', cls:'trick-btn'},
+          {text:'Tap Target 🎯', fn:'startTapGame', cls:'trick-btn'},
+          {text:'Trick 🎪', fn:'startTrick', cls:''},
+          {text:'Dance 💃', fn:'startDance', cls:''},
+        ],
+        enter: "Let's PLAY GAMES!",
+      },
+    };
+
+    // Drag Babett anywhere in the room!
+    let petX = 275, petY = 160;
+    let isDragging = false;
+    let dragOffsetX = 0, dragOffsetY = 0;
+
+    function movePet(x, y) {
+      petX = x; petY = y;
+      petGroup.setAttribute('transform', `translate(${x}, ${y}) scale(0.7)`);
+    }
+
+    function getSvgPoint(e) {
+      const svg = document.getElementById('roomView');
+      const pt = svg.createSVGPoint();
+      const touch = e.touches ? e.touches[0] : e;
+      pt.x = touch.clientX; pt.y = touch.clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    // Mouse & touch drag
+    petGroup.addEventListener('mousedown', startDrag);
+    petGroup.addEventListener('touchstart', startDrag, {passive: false});
+    document.addEventListener('mousemove', onDrag);
+    document.addEventListener('touchmove', onDrag, {passive: false});
+    document.addEventListener('mouseup', endDrag);
+    document.addEventListener('touchend', endDrag);
+
+    function startDrag(e) {
+      if (currentAction) return;
+      e.preventDefault();
+      e.stopPropagation();
+      isDragging = true;
+      dragStartPos = {x: petX, y: petY};
+      const svgP = getSvgPoint(e);
+      dragOffsetX = svgP.x - petX;
+      dragOffsetY = svgP.y - petY;
+      petGroup.style.cursor = 'grabbing';
+    }
+
+    function onDrag(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      const svgP = getSvgPoint(e);
+      const newX = Math.max(-20, Math.min(520, svgP.x - dragOffsetX));
+      const newY = Math.max(0, Math.min(300, svgP.y - dragOffsetY));
+      movePet(newX, newY);
+    }
+
+    let dragStartPos = {x:0, y:0};
+    function endDrag(e) {
+      if (isDragging) {
+        isDragging = false;
+        petGroup.style.cursor = 'grab';
+        // If barely moved, count as a tap
+        const dx = Math.abs(petX - dragStartPos.x);
+        const dy = Math.abs(petY - dragStartPos.y);
+        if (dx < 5 && dy < 5) {
+          tapPet();
+        }
+      }
+    }
+
+    // Make pet look grabbable
+    petGroup.style.cursor = 'grab';
+
+    function drawFurniture(name) {
+      const f = {
+        living: { back: `
+          <!-- Wall -->
+          <rect x="0" y="0" width="700" height="360" fill="#FFF5E6"/>
+          <!-- Floor -->
+          <rect x="0" y="360" width="700" height="140" fill="#D4A574"/>
+          <!-- Rug -->
+          <ellipse cx="350" cy="410" rx="220" ry="50" fill="#E85D75" opacity="0.5"/>
+          <ellipse cx="350" cy="410" rx="180" ry="38" fill="#F0A0B0" opacity="0.4"/>
+          <!-- BIG COUCH - Babett sits on this! -->
+          <rect x="100" y="240" width="350" height="120" rx="25" fill="#7B68AE"/>
+          <rect x="100" y="228" width="350" height="35" rx="18" fill="#8E7CC3"/>
+          <rect x="95" y="240" width="60" height="100" rx="20" fill="#8E7CC3"/>
+          <rect x="395" y="240" width="60" height="100" rx="20" fill="#8E7CC3"/>
+          <!-- Cushions -->
+          <rect x="155" y="260" width="110" height="60" rx="12" fill="#9B8AD4"/>
+          <rect x="285" y="260" width="110" height="60" rx="12" fill="#9B8AD4"/>
+          <!-- Pillows -->
+          <ellipse cx="170" cy="265" rx="30" ry="22" fill="#FFD700" transform="rotate(-10 170 265)"/>
+          <ellipse cx="380" cy="268" rx="28" ry="20" fill="#FF6B9D" transform="rotate(8 380 268)"/>
+          <!-- Couch legs -->
+          <rect x="120" y="340" width="20" height="22" rx="5" fill="#5C4A8A"/>
+          <rect x="410" y="340" width="20" height="22" rx="5" fill="#5C4A8A"/>
+          <!-- TV -->
+          <rect x="530" y="150" width="140" height="100" rx="8" fill="#222"/>
+          <rect x="538" y="157" width="124" height="82" rx="4" fill="#4488CC"/>
+          <rect x="580" y="250" width="60" height="12" rx="3" fill="#333"/>
+          <rect x="570" y="262" width="80" height="6" rx="3" fill="#444"/>
+          <!-- Window -->
+          <rect x="30" y="60" width="130" height="110" rx="5" fill="#87CEEB" stroke="white" stroke-width="8"/>
+          <line x1="95" y1="60" x2="95" y2="170" stroke="white" stroke-width="4"/>
+          <line x1="30" y1="115" x2="160" y2="115" stroke="white" stroke-width="4"/>
+          <circle cx="75" cy="90" r="14" fill="#FFE44D"/>
+          <!-- Picture -->
+          <rect x="300" y="80" width="100" height="75" rx="4" fill="#8B4513" stroke="#A0522D" stroke-width="5"/>
+          <rect x="310" y="89" width="80" height="55" fill="#87CEEB"/>
+          <circle cx="350" cy="108" r="12" fill="#FFD700"/>
+          <path d="M 310 144 L 335 120 L 355 135 L 375 118 L 390 144 Z" fill="#228B22"/>
+        `, front: `
+          <!-- Couch front edge (goes OVER Babett's legs) -->
+          <rect x="100" y="320" width="350" height="22" rx="12" fill="#6B5A9E"/>
+        `},
+        kitchen: { back: `
+          <rect x="0" y="0" width="700" height="360" fill="#FFF8F0"/>
+          <rect x="0" y="360" width="700" height="140" fill="#F5DEB3"/>
+          <!-- BIG TABLE - Babett sits at this -->
+          <rect x="150" y="280" width="300" height="20" rx="5" fill="#A0522D"/>
+          <rect x="170" y="300" width="15" height="80" rx="3" fill="#8B4513"/>
+          <rect x="415" y="300" width="15" height="80" rx="3" fill="#8B4513"/>
+          <!-- Food bowl on table -->
+          <ellipse cx="250" cy="275" rx="35" ry="12" fill="#FF6B6B"/>
+          <ellipse cx="250" cy="272" rx="30" ry="9" fill="#FF8888"/>
+          <!-- Water bowl -->
+          <ellipse cx="370" cy="275" rx="28" ry="10" fill="#6BAAFF"/>
+          <ellipse cx="370" cy="273" rx="24" ry="8" fill="#8DC8FF"/>
+          <!-- Fridge -->
+          <rect x="550" y="80" width="120" height="280" rx="10" fill="#E8E8E8" stroke="#CCC" stroke-width="2"/>
+          <rect x="550" y="200" width="120" height="160" rx="0" fill="#DDD" stroke="#CCC" stroke-width="2"/>
+          <rect x="655" y="140" width="6" height="40" rx="3" fill="#AAA"/>
+          <rect x="655" y="260" width="6" height="40" rx="3" fill="#AAA"/>
+          <!-- Stove -->
+          <rect x="10" y="200" width="110" height="160" rx="8" fill="#444"/>
+          <rect x="10" y="195" width="110" height="15" rx="4" fill="#555"/>
+          <circle cx="40" cy="230" r="15" fill="#FF4444" opacity="0.5"/>
+          <circle cx="90" cy="230" r="15" fill="#FF4444" opacity="0.3"/>
+          <!-- Window -->
+          <rect x="230" y="50" width="150" height="110" rx="5" fill="#87CEEB" stroke="white" stroke-width="8"/>
+          <line x1="305" y1="50" x2="305" y2="160" stroke="white" stroke-width="4"/>
+          <line x1="230" y1="105" x2="380" y2="105" stroke="white" stroke-width="4"/>
+          <circle cx="280" cy="80" r="14" fill="#FFE44D"/>
+        `, front: ``},
+        bedroom: { back: `
+          <rect x="0" y="0" width="700" height="360" fill="#3A3570"/>
+          <rect x="0" y="360" width="700" height="140" fill="#4A3F6B"/>
+          <!-- BIG BED - Babett goes IN this -->
+          <rect x="80" y="220" width="400" height="160" rx="20" fill="#FF8FAB"/>
+          <!-- Headboard -->
+          <rect x="80" y="160" width="400" height="75" rx="15" fill="#C96B82"/>
+          <!-- Mattress/sheets -->
+          <rect x="95" y="235" width="370" height="80" rx="12" fill="white"/>
+          <!-- Pillows -->
+          <rect x="110" y="245" width="80" height="50" rx="12" fill="#FFD4E0"/>
+          <rect x="210" y="245" width="80" height="50" rx="12" fill="#FFD4E0"/>
+          <!-- Blanket (bottom) -->
+          <rect x="95" y="310" width="370" height="70" rx="12" fill="#FF8FAB" opacity="0.7"/>
+          <!-- Teddy -->
+          <circle cx="400" cy="280" r="18" fill="#D2A06B"/>
+          <circle cx="390" cy="268" r="7" fill="#D2A06B"/>
+          <circle cx="410" cy="268" r="7" fill="#D2A06B"/>
+          <circle cx="395" cy="277" r="2.5" fill="#333"/>
+          <circle cx="405" cy="277" r="2.5" fill="#333"/>
+          <!-- Nightstand + Lamp -->
+          <rect x="540" y="280" width="80" height="80" rx="8" fill="#8B6B4A"/>
+          <rect x="540" y="275" width="80" height="12" rx="4" fill="#7A5D3E"/>
+          <rect x="572" y="230" width="8" height="50" rx="3" fill="#DAA520"/>
+          <path d="M 555 230 Q 576 200 597 230 Z" fill="#FFE44D" opacity="0.8"/>
+          <!-- Window with moon + stars -->
+          <rect x="540" y="50" width="120" height="100" rx="6" fill="#0a0a2a" stroke="#555" stroke-width="5"/>
+          <circle cx="610" cy="85" r="22" fill="#FFE88C"/>
+          <circle cx="618" cy="80" r="19" fill="#0a0a2a"/>
+          <circle cx="560" cy="70" r="2" fill="white" opacity="0.7"/>
+          <circle cx="575" cy="55" r="1.5" fill="white" opacity="0.5"/>
+          <circle cx="595" cy="110" r="2" fill="white" opacity="0.6"/>
+          <circle cx="555" cy="105" r="1.5" fill="white" opacity="0.4"/>
+        `, front: `
+          <!-- Blanket front edge goes OVER Babett -->
+          <rect x="95" y="340" width="370" height="40" rx="12" fill="#E87DA0" opacity="0.6"/>
+        `},
+        bathroom: { back: `
+          <rect x="0" y="0" width="700" height="360" fill="#E0F5FA"/>
+          <rect x="0" y="360" width="700" height="140" fill="#B8D4E0"/>
+          <!-- BIG BATHTUB - Babett goes IN -->
+          <ellipse cx="300" cy="340" rx="220" ry="90" fill="white" stroke="#CCC" stroke-width="3"/>
+          <ellipse cx="300" cy="325" rx="195" ry="70" fill="#B8E6F0"/>
+          <!-- Faucet -->
+          <rect x="115" y="255" width="18" height="55" rx="6" fill="#C0C0C0"/>
+          <rect x="103" y="248" width="42" height="14" rx="7" fill="#D0D0D0"/>
+          <!-- Rubber duck -->
+          <circle cx="370" cy="300" r="15" fill="#FFD700"/>
+          <circle cx="380" cy="292" r="8" fill="#FFD700"/>
+          <circle cx="383" cy="289" r="3" fill="#333"/>
+          <ellipse cx="388" cy="293" rx="5" ry="3" fill="#FF8C00"/>
+          <!-- Mirror -->
+          <ellipse cx="580" cy="130" rx="55" ry="70" fill="#E8F4F8" stroke="#DDD" stroke-width="5"/>
+          <ellipse cx="580" cy="130" rx="45" ry="60" fill="#C8E8F0"/>
+          <ellipse cx="565" cy="110" rx="12" ry="18" fill="white" opacity="0.3"/>
+          <!-- Sink -->
+          <rect x="540" y="240" width="90" height="55" rx="10" fill="white" stroke="#CCC" stroke-width="2"/>
+          <ellipse cx="585" cy="260" rx="28" ry="16" fill="#E0F0F5"/>
+          <rect x="565" y="295" width="40" height="60" fill="white" stroke="#CCC" stroke-width="2"/>
+        `, front: `
+          <!-- Tub front rim - goes OVER Babett -->
+          <ellipse cx="300" cy="370" rx="220" ry="40" fill="white" stroke="#CCC" stroke-width="3"/>
+          <!-- Bubbles on top -->
+          <circle cx="220" cy="310" r="20" fill="white" opacity="0.7"/>
+          <circle cx="260" cy="295" r="16" fill="white" opacity="0.6"/>
+          <circle cx="340" cy="300" r="22" fill="white" opacity="0.5"/>
+          <circle cx="400" cy="315" r="14" fill="white" opacity="0.7"/>
+          <circle cx="190" cy="325" r="12" fill="white" opacity="0.5"/>
+          <circle cx="310" cy="320" r="10" fill="white" opacity="0.6"/>
+        `},
+        backyard: { back: `
+          <!-- Sky -->
+          <rect x="0" y="0" width="700" height="280" fill="#87CEEB"/>
+          <!-- Sun -->
+          <circle cx="100" cy="70" r="50" fill="#FFE44D"/>
+          <circle cx="100" cy="70" r="40" fill="#FFF176"/>
+          <!-- Clouds -->
+          <ellipse cx="280" cy="60" rx="65" ry="28" fill="white" opacity="0.8"/>
+          <ellipse cx="320" cy="48" rx="45" ry="22" fill="white" opacity="0.6"/>
+          <ellipse cx="520" cy="45" rx="55" ry="24" fill="white" opacity="0.7"/>
+          <!-- House in background -->
+          <rect x="400" y="100" width="200" height="180" rx="5" fill="#FFDAB9"/>
+          <path d="M 380 100 L 500 30 L 620 100 Z" fill="#CC4444"/>
+          <rect x="460" y="200" width="50" height="80" rx="3" fill="#8B4513"/>
+          <circle cx="500" cy="240" r="4" fill="#DAA520"/>
+          <rect x="420" y="130" width="40" height="35" rx="2" fill="#87CEEB" stroke="white" stroke-width="3"/>
+          <rect x="540" y="130" width="40" height="35" rx="2" fill="#87CEEB" stroke="white" stroke-width="3"/>
+          <!-- Grass -->
+          <rect x="0" y="280" width="700" height="220" fill="#5CAD3F"/>
+          <rect x="0" y="280" width="700" height="15" fill="#6BC04E"/>
+          <!-- POOL! -->
+          <ellipse cx="200" cy="380" rx="140" ry="55" fill="#3399FF"/>
+          <ellipse cx="200" cy="375" rx="125" ry="45" fill="#55BBFF"/>
+          <ellipse cx="180" cy="365" rx="30" ry="10" fill="#77CCFF" opacity="0.5"/>
+          <!-- Pool edge -->
+          <ellipse cx="200" cy="380" rx="145" ry="58" fill="none" stroke="#CCC" stroke-width="6"/>
+          <!-- Tree -->
+          <rect x="580" y="260" width="30" height="120" rx="8" fill="#8B6C42"/>
+          <circle cx="595" cy="240" r="55" fill="#228B22"/>
+          <circle cx="565" cy="225" r="40" fill="#2EAA2E"/>
+          <circle cx="625" cy="232" r="35" fill="#1E8C1E"/>
+          <!-- Flowers -->
+          <circle cx="80" cy="340" r="8" fill="#FF69B4"/><circle cx="80" cy="340" r="4" fill="#FFD700"/>
+          <circle cx="340" cy="320" r="9" fill="#DA70D6"/><circle cx="340" cy="320" r="4" fill="#FFD700"/>
+          <circle cx="450" cy="350" r="7" fill="#FF4500"/><circle cx="450" cy="350" r="3" fill="#FFD700"/>
+          <!-- Fence -->
+          <rect x="0" y="285" width="380" height="6" fill="#D2A06B"/>
+          <rect x="0" y="305" width="380" height="6" fill="#D2A06B"/>
+          <rect x="20" y="275" width="12" height="45" rx="3" fill="#C4956A"/>
+          <rect x="100" y="275" width="12" height="45" rx="3" fill="#C4956A"/>
+          <rect x="180" y="275" width="12" height="45" rx="3" fill="#C4956A"/>
+          <rect x="260" y="275" width="12" height="45" rx="3" fill="#C4956A"/>
+          <rect x="340" y="275" width="12" height="45" rx="3" fill="#C4956A"/>
+        `, front: ``},
+        gameroom: { back: `
+          <rect x="0" y="0" width="700" height="360" fill="#2A1A3A"/>
+          <rect x="0" y="360" width="700" height="140" fill="#3A2A4A"/>
+          <!-- BIG TV -->
+          <rect x="150" y="40" width="300" height="190" rx="10" fill="#111"/>
+          <rect x="160" y="50" width="280" height="165" rx="5" fill="#00AA55"/>
+          <text x="300" y="140" font-size="30" fill="white" text-anchor="middle" font-weight="bold">GAME ON!</text>
+          <rect x="270" y="230" width="60" height="15" rx="3" fill="#222"/>
+          <rect x="255" y="245" width="90" height="6" rx="3" fill="#333"/>
+          <!-- BIG GAMING CHAIR -->
+          <rect x="200" y="280" width="200" height="100" rx="20" fill="#FF4444"/>
+          <rect x="200" y="268" width="200" height="30" rx="15" fill="#CC3333"/>
+          <rect x="195" y="280" width="50" height="80" rx="15" fill="#CC3333"/>
+          <rect x="355" y="280" width="50" height="80" rx="15" fill="#CC3333"/>
+          <rect x="220" y="360" width="20" height="18" rx="4" fill="#222"/>
+          <rect x="360" y="360" width="20" height="18" rx="4" fill="#222"/>
+          <!-- Racing stripes on chair -->
+          <rect x="275" y="285" width="10" height="70" rx="3" fill="#FFD700"/>
+          <rect x="315" y="285" width="10" height="70" rx="3" fill="#FFD700"/>
+          <!-- Arcade machine -->
+          <rect x="10" y="140" width="100" height="220" rx="8" fill="#4444AA"/>
+          <rect x="18" y="155" width="84" height="60" rx="4" fill="#111"/>
+          <rect x="22" y="159" width="76" height="48" rx="3" fill="#00CC66"/>
+          <text x="60" y="188" font-size="16" fill="white" text-anchor="middle" font-weight="bold">PLAY</text>
+          <circle cx="40" cy="245" r="10" fill="#FF4444"/>
+          <circle cx="75" cy="245" r="10" fill="#4444FF"/>
+          <!-- Trophies -->
+          <rect x="580" y="150" width="100" height="12" rx="3" fill="#8B6C42"/>
+          <rect x="600" y="130" width="10" height="20" rx="2" fill="#DAA520"/>
+          <circle cx="605" cy="125" r="10" fill="#FFD700"/>
+          <rect x="640" y="135" width="8" height="15" rx="2" fill="#C0C0C0"/>
+          <circle cx="644" cy="130" r="8" fill="#DDD"/>
+          <rect x="580" y="230" width="100" height="12" rx="3" fill="#8B6C42"/>
+          <!-- Disco ball -->
+          <line x1="450" y1="0" x2="450" y2="50" stroke="#666" stroke-width="2"/>
+          <circle cx="450" cy="62" r="18" fill="#DDD"/>
+          <circle cx="444" cy="56" r="3.5" fill="white" opacity="0.6"/>
+          <circle cx="456" cy="60" r="2.5" fill="white" opacity="0.5"/>
+          <circle cx="446" cy="68" r="3" fill="white" opacity="0.5"/>
+          <!-- Neon glow -->
+          <rect x="12" y="100" width="96" height="8" rx="4" fill="#FF00FF" opacity="0.4"/>
+          <rect x="580" y="100" width="100" height="8" rx="4" fill="#00FFFF" opacity="0.4"/>
+        `, front: `
+          <!-- Chair front edge over Babett -->
+          <rect x="200" y="345" width="200" height="18" rx="10" fill="#AA2222"/>
+        `},
+      };
+      const scene = f[name] || {back:'',front:''};
+      furnitureBack.innerHTML = scene.back || '';
+      furnitureFront.innerHTML = scene.front || '';
+      const positions = {
+        living: [170, 130],
+        kitchen: [220, 120],
+        bedroom: [165, 100],
+        bathroom: [185, 80],
+        backyard: [100, 120],
+        gameroom: [195, 120],
+      };
+      const pos = positions[name] || [275, 160];
+      movePet(pos[0], pos[1]);
+    }
+
+    const floorOrder = ['backyard','living','kitchen','bedroom','bathroom','gameroom'];
+    const floorNames = {backyard:'G',living:'1',kitchen:'2',bedroom:'3',bathroom:'4',gameroom:'5'};
+
+    function goFloor(name) {
+      if (isSleeping && name !== 'bedroom') {
+        say("Zzz... Babett is sleeping!");
+        setTimeout(hideSpeech, 2000);
+        return;
+      }
+      const fromFloor = floorOrder.indexOf(currentRoom);
+      const toFloor = floorOrder.indexOf(name);
+      if (fromFloor === toFloor) return;
+
+      const direction = toFloor > fromFloor ? 'up' : 'down';
+      const steps = Math.abs(toFloor - fromFloor);
+      const elevDisp = document.getElementById('elevatorDisplay');
+
+      // Create elevator overlay!
+      const ol = document.createElement('div');
+      ol.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:#888;z-index:998;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.3s;';
+      ol.innerHTML = `
+        <div style="width:280px;height:380px;background:#C0C0C0;border-radius:10px;position:relative;overflow:hidden;border:4px solid #999;box-shadow:inset 0 0 30px rgba(0,0,0,0.2);">
+          <!-- Elevator interior -->
+          <div style="position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(180deg,#D4D4D4,#B8B8B8);"></div>
+          <!-- Back wall panel -->
+          <div style="position:absolute;top:10px;left:20px;right:20px;height:60%;background:#CCC;border-radius:5px;border:2px solid #BBB;"></div>
+          <!-- Floor indicator inside elevator -->
+          <div id="elevFloorDisplay" style="position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#222;color:#FFD700;font-size:2.5rem;font-weight:bold;padding:5px 20px;border-radius:8px;font-family:'Courier New',monospace;">
+            ${floorNames[currentRoom]}
+          </div>
+          <!-- Arrow -->
+          <div id="elevArrow" style="position:absolute;top:65px;left:50%;transform:translateX(-50%);font-size:1.5rem;color:#FFD700;">
+            ${direction === 'up' ? '▲' : '▼'}
+          </div>
+          <!-- Babett in elevator -->
+          <div style="position:absolute;bottom:30px;left:50%;transform:translateX(-50%);font-size:5rem;">🐶</div>
+          <!-- Elevator floor -->
+          <div style="position:absolute;bottom:0;left:0;width:100%;height:25px;background:#999;"></div>
+          <!-- Left door -->
+          <div id="elevDoorL" style="position:absolute;top:0;left:0;width:50%;height:100%;background:#A0A0A0;border-right:2px solid #888;transition:transform 0.6s ease;z-index:2;"></div>
+          <!-- Right door -->
+          <div id="elevDoorR" style="position:absolute;top:0;right:0;width:50%;height:100%;background:#A0A0A0;border-left:2px solid #888;transition:transform 0.6s ease;z-index:2;"></div>
+        </div>
+        <div style="color:white;font-size:1.2rem;margin-top:10px;font-family:inherit;">
+          ${direction === 'up' ? 'Going up!' : 'Going down!'} 🛗
+        </div>
+      `;
+      document.body.appendChild(ol);
+
+      const doorL = ol.querySelector('#elevDoorL');
+      const doorR = ol.querySelector('#elevDoorR');
+      const floorDisp = ol.querySelector('#elevFloorDisplay');
+
+      // Step 1: Doors are closed, then open (Babett walks in)
+      setTimeout(() => {
+        // Open doors
+        doorL.style.transform = 'translateX(-100%)';
+        doorR.style.transform = 'translateX(100%)';
+        playSound('tap');
+      }, 300);
+
+      // Step 2: Close doors
+      setTimeout(() => {
+        doorL.style.transform = 'translateX(0)';
+        doorR.style.transform = 'translateX(0)';
+        playSound('tap');
+      }, 1200);
+
+      // Step 3: Count through floors
+      let step = 0;
+      setTimeout(() => {
+        const interval = setInterval(() => {
+          step++;
+          const currentIdx = fromFloor + (direction === 'up' ? step : -step);
+          floorDisp.textContent = floorNames[floorOrder[currentIdx]];
+          elevDisp.textContent = floorNames[floorOrder[currentIdx]];
+          playSound('tap');
+
+          if (step >= steps) {
+            clearInterval(interval);
+          }
+        }, 500);
+      }, 1800);
+
+      // Step 4: Open doors at destination
+      const totalTime = 1800 + (steps * 500) + 400;
+      setTimeout(() => {
+        doorL.style.transform = 'translateX(-100%)';
+        doorR.style.transform = 'translateX(100%)';
+        playSound('happy');
+      }, totalTime);
+
+      // Step 5: Remove overlay and show new room
+      setTimeout(() => {
+        ol.style.opacity = '0';
+        goRoom(name);
+        setTimeout(() => ol.remove(), 400);
+      }, totalTime + 800);
+    }
+
+    function goRoom(name) {
+      if (isSleeping && name !== 'bedroom') {
+        say("Zzz... Babett is sleeping! Go to the bedroom first!");
+        setTimeout(hideSpeech, 2000);
+        return;
+      }
+      currentRoom = name;
+      const room = rooms[name];
+
+      // Update body class
+      document.body.className = 'room-' + name;
+
+      // Update label & furniture
+      roomLabel.textContent = room.label;
+      drawFurniture(name);
+
+      // Update elevator
+      const floorMap = {backyard:'G', living:'1', kitchen:'2', bedroom:'3', bathroom:'4', gameroom:'5'};
+      const elevDisp = document.getElementById('elevatorDisplay');
+      elevDisp.textContent = floorMap[name] || '1';
+      elevDisp.classList.remove('elevator-moving');
+      void elevDisp.offsetWidth;
+      elevDisp.classList.add('elevator-moving');
+
+      // Update floor buttons
+      document.querySelectorAll('.floor-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.floor-btn').forEach(b => {
+        if (b.textContent.toLowerCase().includes(name === 'gameroom' ? 'games' : name === 'backyard' ? 'yard' : name === 'bathroom' ? 'bath' : name === 'living' ? 'living' : name)) {
+          b.classList.add('active');
+        }
+      });
+
+      // Update action buttons
+      actionButtons.innerHTML = '';
+      room.buttons.forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = 'btn ' + (b.cls || '');
+        if (b.id) btn.id = b.id;
+        btn.textContent = b.text;
+        btn.onclick = window[b.fn];
+        actionButtons.appendChild(btn);
+      });
+      // If there's poop to clean, add clean button to any room
+      if(poopCount > 0) addCleanButton();
+
+      // Babett says something about the room
+      say(room.enter);
+      doAnimation('bounce');
+      playSound('happy');
+      setTimeout(hideSpeech, 2500);
+    }
+
+    // === SOUNDS ===
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      switch(type) {
+        case 'eat':
+          osc.frequency.setValueAtTime(300,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(500,audioCtx.currentTime+0.2);
+          gain.gain.setValueAtTime(0.3,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.3);
+          osc.start();osc.stop(audioCtx.currentTime+0.3); break;
+        case 'play':
+          osc.frequency.setValueAtTime(400,audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(800,audioCtx.currentTime+0.3);
+          gain.gain.setValueAtTime(0.3,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.4);
+          osc.start();osc.stop(audioCtx.currentTime+0.4); break;
+        case 'happy':
+          osc.type='square';
+          osc.frequency.setValueAtTime(600,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(800,audioCtx.currentTime+0.1);
+          gain.gain.setValueAtTime(0.2,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.2);
+          osc.start();osc.stop(audioCtx.currentTime+0.2); break;
+        case 'sleep':
+          osc.type='sawtooth';
+          osc.frequency.setValueAtTime(80,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(120,audioCtx.currentTime+0.5);
+          osc.frequency.setValueAtTime(80,audioCtx.currentTime+1);
+          gain.gain.setValueAtTime(0.15,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+1);
+          osc.start();osc.stop(audioCtx.currentTime+1); break;
+        case 'poop':
+          osc.type='sawtooth';
+          osc.frequency.setValueAtTime(200,audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(50,audioCtx.currentTime+0.3);
+          gain.gain.setValueAtTime(0.3,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.4);
+          osc.start();osc.stop(audioCtx.currentTime+0.4); break;
+        case 'clean':
+          osc.type='sine';
+          osc.frequency.setValueAtTime(600,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(1200,audioCtx.currentTime+0.2);
+          gain.gain.setValueAtTime(0.2,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.3);
+          osc.start();osc.stop(audioCtx.currentTime+0.3); break;
+        case 'tap':
+          osc.type='sine';
+          osc.frequency.setValueAtTime(500,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(700,audioCtx.currentTime+0.05);
+          gain.gain.setValueAtTime(0.2,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.15);
+          osc.start();osc.stop(audioCtx.currentTime+0.15); break;
+        case 'pet':
+          osc.type='triangle';
+          osc.frequency.setValueAtTime(250,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(300,audioCtx.currentTime+0.2);
+          gain.gain.setValueAtTime(0.15,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.5);
+          osc.start();osc.stop(audioCtx.currentTime+0.5); break;
+        case 'trick':
+          osc.type='square';
+          osc.frequency.setValueAtTime(400,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(600,audioCtx.currentTime+0.15);
+          osc.frequency.setValueAtTime(800,audioCtx.currentTime+0.3);
+          gain.gain.setValueAtTime(0.2,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.4);
+          osc.start();osc.stop(audioCtx.currentTime+0.4); break;
+        case 'sad':
+          osc.type='sine';
+          osc.frequency.setValueAtTime(400,audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(200,audioCtx.currentTime+0.4);
+          gain.gain.setValueAtTime(0.15,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.5);
+          osc.start();osc.stop(audioCtx.currentTime+0.5); break;
+        case 'fart':
+          osc.type='sawtooth';
+          osc.frequency.setValueAtTime(120,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(60,audioCtx.currentTime+0.4);
+          gain.gain.setValueAtTime(0.25,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.5);
+          osc.start();osc.stop(audioCtx.currentTime+0.5); break;
+        case 'splash':
+          osc.type='sine';
+          osc.frequency.setValueAtTime(800,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(400,audioCtx.currentTime+0.1);
+          osc.frequency.setValueAtTime(600,audioCtx.currentTime+0.2);
+          gain.gain.setValueAtTime(0.2,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.3);
+          osc.start();osc.stop(audioCtx.currentTime+0.3); break;
+        case 'dig':
+          osc.type='triangle';
+          osc.frequency.setValueAtTime(150,audioCtx.currentTime);
+          osc.frequency.setValueAtTime(200,audioCtx.currentTime+0.1);
+          osc.frequency.setValueAtTime(100,audioCtx.currentTime+0.2);
+          gain.gain.setValueAtTime(0.2,audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01,audioCtx.currentTime+0.3);
+          osc.start();osc.stop(audioCtx.currentTime+0.3); break;
+      }
+    }
+
+    // === WORD LISTS ===
+    const foodWords = ['YUM','EAT','NOM','FOOD','PIZZA','TREAT','SNACK'];
+    const playWords = ['BALL','RUN','PLAY','FETCH','JUMP','FUN','CATCH'];
+    const sleepWords = ['NAP','REST','SLEEP','ZZZ','SNORE','DREAM'];
+    const cleanWords = ['WASH','CLEAN','SCRUB','TIDY','WIPE','SOAP'];
+    const petWords = ['GOOD','LOVE','HUG','PAT','SWEET','CUDDLE'];
+    const trickWords = ['FLIP','SPIN','DANCE','SHAKE','ROLL','SIT','SPEAK'];
+    const bathWords = ['SPLASH','BUBBLE','WASH','SCRUB','RINSE','SOAP'];
+    const fetchWords = ['FETCH','BONE','STICK','BALL','CATCH','GET'];
+    const digWords = ['DIG','HOLE','DIRT','WORM','DEEP','FIND'];
+    const danceWords = ['DANCE','GROOVE','MOVE','BOOGIE','SWAY','STEP'];
+    const treatWords = ['COOKIE','BONE','BACON','CHEESE','KIBBLE'];
+    const waterWords = ['DRINK','WATER','SIP','SLURP','GULP'];
+
+    const yumMessages = ['YUM!','SO TASTY!','MORE!','DELICIOUS!','NOM NOM!','*burp*','WOOF!'];
+    const playMessages = ['WHEEE!','SO FUN!','AGAIN!','WOOHOO!','YAY!','ZOOMIES!'];
+    const sleepMessages = ['*yaaawn*','So sleepy...','Zzzzz...','Nighty night...','*snore*'];
+    const cleanMessages = ['SPARKLE!','So clean!','Fresh!','Ahhhh!','Thank you!'];
+    const petMessages = ['*happy wiggle*','I LOVE YOU!','*tail wag!!*','BEST FRIEND!','Hehe!','More pets!'];
+    const trickMessages = ['TA-DA!','Did you see that?!','Am I good?!','WOOOOO!','I did it!','*takes a bow*'];
+    const bathMessages = ['SPLASH!','So bubbly!','*shakes water everywhere*','I smell SO good!','Squeaky clean!'];
+    const fetchMessages = ['I GOT IT!','THROW AGAIN!','*zooms back*','Look what I found!','BEST GAME!'];
+    const digMessages = ['*dig dig dig*','I found a worm!','TREASURE!','Look at this hole!','*dirt flying everywhere*'];
+    const danceMessages = ['*boogie boogie*','DANCE PARTY!','Look at my moves!','I got RHYTHM!','💃🕺'];
+    const tapMessages = [
+      'WOOF!','Hehe!','*tail wag*','*pant pant*','Hi!','*lick*',
+      'Pet me!','I love you!','BARK!','Bork!','Play with me!','*sniff sniff*'
+    ];
+
+    const randomChatter = [
+      "I'm thinking about treats...", "Do you have any pizza?", "*chases tail*",
+      "I love you Lauren!", "*sniff sniff* What's that smell?", "Throw the ball! THROW IT!",
+      "Can I have a belly rub?", "SQUIRREL! ...oh wait, nevermind", "*does a little dance*",
+      "You're my favorite human!", "Is it treat time yet?", "My tail won't stop wagging!",
+      "I wonder what's in the kitchen...", "Let's go outside!", "I just love this room!"
+    ];
+
+    // === CORE FUNCTIONS ===
+    function updateBars() {
+      hungerBar.style.width = hunger+'%';
+      happyBar.style.width = happiness+'%';
+      energyBar.style.width = energy+'%';
+      sleepyBar.style.width = sleepiness+'%';
+      cleanBar.style.width = cleanliness+'%';
+      thirstyBar.style.width = thirst+'%';
+      hungerBar.style.background = hunger<30?'#FF3333':'#FF6B6B';
+      happyBar.style.background = happiness<30?'#FF8800':'#FFD93D';
+      energyBar.style.background = energy<30?'#888':'#6BCB77';
+      sleepyBar.style.background = sleepiness<30?'#6B4E8A':'#9B8EC4';
+      cleanBar.style.background = cleanliness<30?'#996633':'#5BC0DE';
+      thirstyBar.style.background = thirst<30?'#1A5276':'#4A9BD9';
+
+      // Update "Babett wants" label based on lowest need
+      const wl = document.getElementById('wantLabel');
+      const needs = [
+        {stat: hunger, room: '🍳 Kitchen', color:'#FF6B6B'},
+        {stat: thirst, room: '🍳 Kitchen 💧', color:'#4A9BD9'},
+        {stat: sleepiness, room: '🛏️ Bedroom', color:'#9B8EC4'},
+        {stat: cleanliness, room: '🛁 Bathroom', color:'#5BC0DE'},
+        {stat: happiness, room: '🎮 Game Room', color:'#9B59B6'},
+        {stat: energy, room: '🛏️ Bedroom', color:'#9B8EC4'},
+      ];
+      // Find the lowest stat
+      let lowest = needs[0];
+      for (const n of needs) {
+        if (n.stat < lowest.stat) lowest = n;
+      }
+      // If everything is good, she's happy where she is
+      if (lowest.stat > 60) {
+        const happyPlaces = ['😊 Happy!', '🌈 All good!', '💖 Having fun!'];
+        wl.textContent = 'Babett feels: ' + happyPlaces[Math.floor(Math.random()*happyPlaces.length)];
+        wl.style.background = '#6BCB77';
+      } else if (lowest.stat > 35) {
+        wl.textContent = 'Babett wants: ' + lowest.room;
+        wl.style.background = '#FFB347';
+      } else {
+        wl.textContent = 'Babett NEEDS: ' + lowest.room + ' !!';
+        wl.style.background = '#FF4444';
+      }
+
+      // Add/remove quick buttons based on needs
+      updateNeedButtons();
+    }
+    function say(t){speech.textContent=t;speech.classList.add('show');}
+    function hideSpeech(){speech.classList.remove('show');}
+    function doAnimation(n){pet.classList.remove('bounce','wiggle','spin','backflip','shake','sleepy');void pet.offsetWidth;pet.classList.add(n);}
+    function pickWord(w){return w[Math.floor(Math.random()*w.length)];}
+    function pickMsg(m){return m[Math.floor(Math.random()*m.length)];}
+
+    function tapPet() {
+      if(isSleeping){wakeUp();return;}
+      doAnimation('wiggle'); playSound('tap');
+      happiness=Math.min(100,happiness+2); updateBars();
+      say(pickMsg(tapMessages)); setTimeout(hideSpeech,1500);
+    }
+
+    function startAction(action,words,prompt) {
+      if(isSleeping&&action!=='sleep'){say('Shhh! Babett is sleeping!');setTimeout(hideSpeech,2000);return;}
+      if((action==='play'||action==='trick'||action==='fetch'||action==='dig'||action==='dance')&&energy<10){
+        say("I'm too tired... let me rest first!"); playSound('sad'); doAnimation('shake');
+        setTimeout(hideSpeech,2000); return;
+      }
+      targetWord=pickWord(words); currentAction=action;
+      say(prompt+targetWord+'!');
+      typeHint.textContent='Type: '+targetWord;
+      typeArea.classList.add('show'); typeInput.value=''; typeInput.focus();
+    }
+
+    // Action starters
+    function startFeed(){startAction('feed',foodWords,"I'm hungry! Type ");}
+    function startPlay(){startAction('play',playWords,"Let's play! Type ");}
+    function startPet(){startAction('pet',petWords,'Pet me! Type ');}
+    function startHug(){startAction('hug',['HUG','SQUEEZE','CUDDLE','LOVE','HOLD','SNUGGLE'],'Hug me! Type ');}
+    function startTrick(){startAction('trick',trickWords,'Watch this! Type ');}
+    function startSleep(){
+      if(isSleeping){say('Shhh! Already sleeping!');setTimeout(hideSpeech,1500);return;}
+      startAction('sleep',sleepWords,'Sleepy time! Type ');
+    }
+    function startClean(){
+      if(poopCount===0){say("Nothing to clean! All good!");setTimeout(hideSpeech,1500);return;}
+      startAction('clean',cleanWords,'Help me clean! Type ');
+    }
+    function startBath(){startAction('bath',bathWords,'Bath time! Type ');}
+    function startFetch(){startAction('fetch',fetchWords,'Throw it! Type ');}
+    function startDig(){startAction('dig',digWords,'Let me dig! Type ');}
+    function startDance(){startAction('dance',danceWords,'Dance time! Type ');}
+    function startTreat(){startAction('treat',treatWords,'Ooh a treat! Type ');}
+    function startWater(){startAction('water',waterWords,'So thirsty! Type ');}
+
+    // Action doers
+    function doFeed(){doAnimation('bounce');playSound('eat');hunger=Math.min(100,hunger+25);happiness=Math.min(100,happiness+5);updateBars();say(pickMsg(yumMessages));showFloater(pickMsg(yumMessages));setTimeout(hideSpeech,2000);setTimeout(maybePoop,3000);}
+    function doPlay(){doAnimation('spin');playSound('play');happiness=Math.min(100,happiness+20);energy=Math.max(0,energy-15);hunger=Math.max(0,hunger-5);cleanliness=Math.max(0,cleanliness-5);sleepiness=Math.max(0,sleepiness-3);thirst=Math.max(0,thirst-8);updateBars();say(pickMsg(playMessages));showFloater(pickMsg(playMessages));spawnConfetti();setTimeout(hideSpeech,2000);setTimeout(maybePoop,4000);}
+    function doPet(){
+      ownerSlideIn();
+      doAnimation('wiggle');playSound('pet');happiness=Math.min(100,happiness+15);updateBars();
+      say(pickMsg(petMessages));showFloater(pickMsg(petMessages));
+      setTimeout(()=>ownerSlideOut(),2500);
+      setTimeout(hideSpeech,2000);
+    }
+
+    function doHug(){
+      ownerSlideIn(true);
+      doAnimation('wiggle');playSound('pet');
+      happiness=Math.min(100,happiness+25);updateBars();
+      const hugMessages = ['BEST HUG EVER!','I love you SO much!','*squeeeze*','Never let go!','You\'re the best!','💖💖💖'];
+      say(pickMsg(hugMessages));showFloater('🫂');
+      setTimeout(()=>ownerSlideOut(),3000);
+      setTimeout(hideSpeech,2500);
+    }
+
+    // Owner girl animation
+    const ownerGroup = document.getElementById('ownerGroup');
+    let ownerVisible = false;
+
+    function ownerSlideIn(isHug){
+      ownerVisible = true;
+      // Slide in from the right. Hug = closer!
+      const offset = isHug ? 100 : 150;
+      ownerGroup.setAttribute('transform', `translate(${petX + offset}, ${petY - 20}) scale(0.6)`);
+    }
+
+    function ownerSlideOut(){
+      ownerVisible = false;
+      ownerGroup.setAttribute('transform', 'translate(700, 120) scale(0.6)');
+    }
+    function doTrick(){
+      doAnimation(['backflip','spin','shake','wiggle'][Math.floor(Math.random()*4)]);
+      playSound('trick');happiness=Math.min(100,happiness+15);energy=Math.max(0,energy-10);updateBars();
+      say(pickMsg(trickMessages));showFloater(pickMsg(trickMessages));spawnConfetti();
+      if(Math.random()<0.2){setTimeout(()=>{playSound('fart');say('Oops... *toot* hehehe!');showFloater('💨');setTimeout(hideSpeech,2000);},1500);}
+      else setTimeout(hideSpeech,2000);
+    }
+    function doSleep(){
+      isSleeping=true;playSound('sleep');say(pickMsg(sleepMessages));doAnimation('sleepy');
+      let z=0;const zi=setInterval(()=>{if(!isSleeping||z>5){clearInterval(zi);return;}const d=document.createElement('div');d.className='zzz';d.textContent='Z';d.style.left=pet.getBoundingClientRect().right+'px';d.style.top=pet.getBoundingClientRect().top+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),2000);z++;},800);
+      const sr=setInterval(()=>{if(!isSleeping){clearInterval(sr);return;}energy=Math.min(100,energy+5);sleepiness=Math.min(100,sleepiness+8);hunger=Math.max(0,hunger-1);updateBars();},1000);
+      setTimeout(()=>{if(isSleeping)wakeUp();},8000);
+    }
+    function wakeUp(){isSleeping=false;doAnimation('bounce');playSound('happy');energy=Math.min(100,energy+30);sleepiness=Math.min(100,sleepiness+40);updateBars();say('*yaaawn* Good morning! I feel great!');setTimeout(hideSpeech,2000);}
+    function doClean(){
+      playSound('clean');poopCount=0;poopG.style.display='none';
+      const cb=document.getElementById('cleanBtn');if(cb)cb.remove();
+      cleanliness=Math.min(100,cleanliness+10);
+      happiness=Math.min(100,happiness+10);updateBars();say(pickMsg(cleanMessages));showFloater(pickMsg(cleanMessages));spawnConfetti();doAnimation('bounce');setTimeout(hideSpeech,2000);
+    }
+    function doBath(){doAnimation('shake');playSound('splash');happiness=Math.min(100,happiness+10);cleanliness=Math.min(100,cleanliness+30);updateBars();say(pickMsg(bathMessages));showFloater('🫧');spawnConfetti();setTimeout(hideSpeech,2000);}
+    function doFetch(){doAnimation('spin');playSound('play');happiness=Math.min(100,happiness+20);energy=Math.max(0,energy-12);cleanliness=Math.max(0,cleanliness-8);sleepiness=Math.max(0,sleepiness-4);updateBars();say(pickMsg(fetchMessages));showFloater('🦴');spawnConfetti();setTimeout(hideSpeech,2000);setTimeout(maybePoop,4000);}
+    function doDig(){doAnimation('shake');playSound('dig');happiness=Math.min(100,happiness+15);energy=Math.max(0,energy-8);cleanliness=Math.max(0,cleanliness-15);updateBars();say(pickMsg(digMessages));showFloater('🕳️');setTimeout(hideSpeech,2000);}
+    function doDance(){doAnimation('spin');playSound('trick');happiness=Math.min(100,happiness+18);energy=Math.max(0,energy-10);updateBars();say(pickMsg(danceMessages));showFloater('💃');spawnConfetti();setTimeout(hideSpeech,2000);}
+    function doTreat(){doAnimation('bounce');playSound('eat');hunger=Math.min(100,hunger+15);happiness=Math.min(100,happiness+10);updateBars();say('TREAT! TREAT! TREAT!');showFloater('🍪');setTimeout(hideSpeech,2000);}
+    function doWater(){doAnimation('wiggle');playSound('splash');thirst=Math.min(100,thirst+30);hunger=Math.min(100,hunger+5);updateBars();say('*slurp slurp* Refreshing!');showFloater('💧');setTimeout(hideSpeech,2000);}
+
+    function maybePoop(){
+      if(Math.random()<0.4&&!isSleeping){
+        // Random poop or pee!
+        const isPee = Math.random() < 0.4;
+        playSound('poop');poopCount++;poopG.style.display='';
+
+        if(isPee){
+          say('Oops! Babett peed! Clean it up!');showFloater('💦');
+        } else {
+          say('Oops! Babett pooped! Clean it up!');showFloater('💩');
+        }
+
+        // Add a Clean button to whatever room we're in right now!
+        addCleanButton();
+        setTimeout(hideSpeech,2500);
+      }
+    }
+
+    function addCleanButton(){
+      const existing = document.getElementById('cleanBtn');
+      if(existing) existing.remove();
+      const btn = document.createElement('button');
+      btn.className = 'btn clean-btn';
+      btn.id = 'cleanBtn';
+      btn.textContent = 'Clean 🧹';
+      btn.onclick = startClean;
+      actionButtons.appendChild(btn);
+    }
+
+    // Add quick-access buttons when Babett needs something!
+    function addNeedButton(id, text, cls, fn) {
+      const existing = document.getElementById(id);
+      if(existing) return; // already there
+      const btn = document.createElement('button');
+      btn.className = 'btn ' + cls;
+      btn.id = id;
+      btn.textContent = text;
+      btn.onclick = fn;
+      actionButtons.appendChild(btn);
+    }
+
+    function removeNeedButton(id) {
+      const existing = document.getElementById(id);
+      if(existing) existing.remove();
+    }
+
+    // Check if Babett needs quick buttons
+    function updateNeedButtons() {
+      // Food button when hungry
+      if(hunger < 35) {
+        addNeedButton('needFood', 'Feed 🍕', '', startFeed);
+      } else {
+        removeNeedButton('needFood');
+      }
+
+      // Water button when thirsty
+      if(thirst < 35) {
+        addNeedButton('needWater', 'Water 💧', 'bath-btn', startWater);
+      } else {
+        removeNeedButton('needWater');
+      }
+
+      // Treat button when kinda hungry
+      if(hunger < 50 && hunger > 15) {
+        addNeedButton('needTreat', 'Treat 🍪', '', startTreat);
+      } else {
+        removeNeedButton('needTreat');
+      }
+
+      // Sleep button when sleepy
+      if(sleepiness < 30) {
+        addNeedButton('needSleep', 'Sleep 😴', '', startSleep);
+      } else {
+        removeNeedButton('needSleep');
+      }
+
+      // Bath button when dirty
+      if(cleanliness < 30) {
+        addNeedButton('needBath', 'Bath 🛁', 'bath-btn', startBath);
+      } else {
+        removeNeedButton('needBath');
+      }
+    }
+
+    typeInput.addEventListener('input',function(){
+      const typed=typeInput.value.toUpperCase().trim();
+      if(typed===targetWord){
+        typeInput.value='';typeArea.classList.remove('show');
+        const a=currentAction;currentAction=null;
+        switch(a){
+          case'feed':doFeed();break;case'play':doPlay();break;case'sleep':doSleep();break;
+          case'pet':doPet();break;case'hug':doHug();break;case'clean':doClean();break;case'trick':doTrick();break;
+          case'bath':doBath();break;case'fetch':doFetch();break;case'dig':doDig();break;
+          case'dance':doDance();break;case'treat':doTreat();break;case'water':doWater();break;
+        }
+      }
+    });
+
+    // ====== MINI GAMES ======
+    let gameActive = false;
+    let gameOverlay = null;
+
+    function createGameOverlay() {
+      if (gameOverlay) gameOverlay.remove();
+      gameOverlay = document.createElement('div');
+      gameOverlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;';
+      document.body.appendChild(gameOverlay);
+      gameActive = true;
+      return gameOverlay;
+    }
+
+    function endGame(score, maxScore) {
+      gameActive = false;
+      happiness = Math.min(100, happiness + Math.floor(score * 2));
+      energy = Math.max(0, energy - 5);
+      thirst = Math.max(0, thirst - 3);
+      updateBars();
+      const pct = Math.floor((score / maxScore) * 100);
+      let msg = pct > 80 ? 'AMAZING!! 🌟' : pct > 50 ? 'Great job! ⭐' : 'Good try! 💖';
+      say(`${msg} Score: ${score}/${maxScore}!`);
+      playSound('trick');
+      spawnConfetti();
+      setTimeout(hideSpeech, 3000);
+    }
+
+    // === CATCH THE TREATS ===
+    function startCatchGame() {
+      if (energy < 10) { say("Too tired to play games!"); playSound('sad'); setTimeout(hideSpeech, 2000); return; }
+      const ol = createGameOverlay();
+      let score = 0;
+      const total = 15;
+      let spawned = 0;
+      let missed = 0;
+
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'color:white;font-size:2rem;font-family:inherit;margin-bottom:10px;';
+      hdr.textContent = '🦴 Catch the Treats! Tap them!';
+      ol.appendChild(hdr);
+
+      const scoreEl = document.createElement('div');
+      scoreEl.style.cssText = 'color:#FFD700;font-size:1.8rem;font-family:inherit;margin-bottom:10px;';
+      scoreEl.textContent = 'Score: 0 / ' + total;
+      ol.appendChild(scoreEl);
+
+      const area = document.createElement('div');
+      area.style.cssText = 'width:90%;max-width:500px;height:350px;background:#1a1a3a;border-radius:15px;position:relative;overflow:hidden;border:3px solid #FFD700;';
+      ol.appendChild(area);
+
+      const treats = ['🦴','🍪','🍕','🧁','🥩','🍖','⭐','💎'];
+
+      const spawnInterval = setInterval(() => {
+        if (spawned >= total) { clearInterval(spawnInterval); return; }
+        spawned++;
+        const treat = document.createElement('div');
+        treat.textContent = treats[Math.floor(Math.random() * treats.length)];
+        treat.style.cssText = `position:absolute;font-size:2.5rem;top:-50px;left:${Math.random()*80+5}%;cursor:pointer;transition:none;user-select:none;`;
+        area.appendChild(treat);
+
+        let y = -50;
+        const speed = 2 + Math.random() * 2;
+        const fall = setInterval(() => {
+          y += speed;
+          treat.style.top = y + 'px';
+          if (y > 360) {
+            clearInterval(fall);
+            treat.remove();
+            missed++;
+            if (spawned >= total && (score + missed) >= total) {
+              setTimeout(() => { ol.remove(); endGame(score, total); }, 500);
+            }
+          }
+        }, 30);
+
+        treat.addEventListener('click', (e) => {
+          e.stopPropagation();
+          clearInterval(fall);
+          score++;
+          scoreEl.textContent = 'Score: ' + score + ' / ' + total;
+          treat.textContent = '✨';
+          treat.style.fontSize = '3rem';
+          playSound('eat');
+          setTimeout(() => treat.remove(), 300);
+          if (spawned >= total && (score + missed + 1) >= total) {
+            setTimeout(() => { ol.remove(); endGame(score, total); }, 800);
+          }
+        });
+        treat.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          treat.click();
+        });
+      }, 800);
+
+      // Close button
+      const closeBtn = document.createElement('div');
+      closeBtn.textContent = '✕ Quit';
+      closeBtn.style.cssText = 'color:white;font-size:1.2rem;margin-top:10px;cursor:pointer;padding:8px 16px;background:rgba(255,255,255,0.2);border-radius:10px;font-family:inherit;';
+      closeBtn.onclick = () => { clearInterval(spawnInterval); ol.remove(); gameActive=false; };
+      ol.appendChild(closeBtn);
+    }
+
+    // === MEMORY MATCH ===
+    function startMemoryGame() {
+      if (energy < 10) { say("Too tired to play games!"); playSound('sad'); setTimeout(hideSpeech, 2000); return; }
+      const ol = createGameOverlay();
+      const emojis = ['🐶','🦴','🎾','🐾','💖','⭐'];
+      const cards = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+      let flipped = [];
+      let matched = 0;
+      let moves = 0;
+      const total = emojis.length;
+
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'color:white;font-size:1.8rem;font-family:inherit;margin-bottom:8px;';
+      hdr.textContent = '🧠 Memory Match! Find the pairs!';
+      ol.appendChild(hdr);
+
+      const moveEl = document.createElement('div');
+      moveEl.style.cssText = 'color:#FFD700;font-size:1.4rem;font-family:inherit;margin-bottom:8px;';
+      moveEl.textContent = 'Matches: 0/' + total + ' | Moves: 0';
+      ol.appendChild(moveEl);
+
+      const grid = document.createElement('div');
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:90%;max-width:340px;';
+      ol.appendChild(grid);
+
+      cards.forEach((emoji, i) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'width:100%;aspect-ratio:1;background:#4444AA;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;cursor:pointer;border:3px solid #6666CC;user-select:none;';
+        card.textContent = '?';
+        card.dataset.emoji = emoji;
+        card.dataset.index = i;
+
+        const flipCard = () => {
+          if (flipped.length >= 2) return;
+          if (card.dataset.matched === 'true') return;
+          if (flipped.includes(card)) return;
+
+          card.textContent = emoji;
+          card.style.background = '#6666CC';
+          flipped.push(card);
+          playSound('tap');
+
+          if (flipped.length === 2) {
+            moves++;
+            moveEl.textContent = 'Matches: ' + matched + '/' + total + ' | Moves: ' + moves;
+            if (flipped[0].dataset.emoji === flipped[1].dataset.emoji) {
+              matched++;
+              moveEl.textContent = 'Matches: ' + matched + '/' + total + ' | Moves: ' + moves;
+              flipped[0].dataset.matched = 'true';
+              flipped[1].dataset.matched = 'true';
+              flipped[0].style.background = '#228B22';
+              flipped[1].style.background = '#228B22';
+              playSound('happy');
+              flipped = [];
+              if (matched === total) {
+                setTimeout(() => { ol.remove(); endGame(Math.max(1, total - Math.floor(moves/3)), total); }, 1000);
+              }
+            } else {
+              setTimeout(() => {
+                flipped[0].textContent = '?';
+                flipped[0].style.background = '#4444AA';
+                flipped[1].textContent = '?';
+                flipped[1].style.background = '#4444AA';
+                flipped = [];
+              }, 800);
+            }
+          }
+        };
+        card.addEventListener('click', flipCard);
+        card.addEventListener('touchstart', (e) => { e.preventDefault(); flipCard(); });
+        grid.appendChild(card);
+      });
+
+      const closeBtn = document.createElement('div');
+      closeBtn.textContent = '✕ Quit';
+      closeBtn.style.cssText = 'color:white;font-size:1.2rem;margin-top:10px;cursor:pointer;padding:8px 16px;background:rgba(255,255,255,0.2);border-radius:10px;font-family:inherit;';
+      closeBtn.onclick = () => { ol.remove(); gameActive=false; };
+      ol.appendChild(closeBtn);
+    }
+
+    // === TAP THE TARGET ===
+    function startTapGame() {
+      if (energy < 10) { say("Too tired to play games!"); playSound('sad'); setTimeout(hideSpeech, 2000); return; }
+      const ol = createGameOverlay();
+      let score = 0;
+      let round = 0;
+      const totalRounds = 12;
+      let gameTimer = null;
+
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'color:white;font-size:1.8rem;font-family:inherit;margin-bottom:8px;';
+      hdr.textContent = '🎯 Tap the Target! Be fast!';
+      ol.appendChild(hdr);
+
+      const scoreEl = document.createElement('div');
+      scoreEl.style.cssText = 'color:#FFD700;font-size:1.5rem;font-family:inherit;margin-bottom:8px;';
+      scoreEl.textContent = 'Score: 0 / ' + totalRounds;
+      ol.appendChild(scoreEl);
+
+      const area = document.createElement('div');
+      area.style.cssText = 'width:90%;max-width:500px;height:350px;background:#1a1a3a;border-radius:15px;position:relative;overflow:hidden;border:3px solid #FF6B9D;';
+      ol.appendChild(area);
+
+      const targets = ['🎯','⭐','🦴','💖','🌟','🎪'];
+
+      function spawnTarget() {
+        if (round >= totalRounds) {
+          setTimeout(() => { ol.remove(); endGame(score, totalRounds); }, 500);
+          return;
+        }
+        round++;
+        const target = document.createElement('div');
+        target.textContent = targets[Math.floor(Math.random() * targets.length)];
+        target.style.cssText = `position:absolute;font-size:3rem;cursor:pointer;user-select:none;left:${Math.random()*75+5}%;top:${Math.random()*75+5}%;transition:transform 0.1s;`;
+        area.appendChild(target);
+
+        // Disappears after a short time
+        const timeout = setTimeout(() => {
+          target.remove();
+          spawnTarget();
+        }, 1200 - round * 40);
+
+        const hitTarget = () => {
+          clearTimeout(timeout);
+          score++;
+          scoreEl.textContent = 'Score: ' + score + ' / ' + totalRounds;
+          target.textContent = '💥';
+          target.style.transform = 'scale(1.5)';
+          playSound('happy');
+          setTimeout(() => {
+            target.remove();
+            setTimeout(spawnTarget, 300);
+          }, 200);
+        };
+        target.addEventListener('click', (e) => { e.stopPropagation(); hitTarget(); });
+        target.addEventListener('touchstart', (e) => { e.preventDefault(); hitTarget(); });
+      }
+
+      setTimeout(spawnTarget, 500);
+
+      const closeBtn = document.createElement('div');
+      closeBtn.textContent = '✕ Quit';
+      closeBtn.style.cssText = 'color:white;font-size:1.2rem;margin-top:10px;cursor:pointer;padding:8px 16px;background:rgba(255,255,255,0.2);border-radius:10px;font-family:inherit;';
+      closeBtn.onclick = () => { ol.remove(); gameActive=false; };
+      ol.appendChild(closeBtn);
+    }
+
+    function showFloater(t){const f=document.createElement('div');f.className='yum';f.textContent=t;f.style.left=(Math.random()*60+20)+'%';f.style.top='50%';document.body.appendChild(f);setTimeout(()=>f.remove(),1000);}
+    function spawnConfetti(){const e=['🎉','⭐','🌈','✨','💖','🎊','🦴','🐾'];for(let i=0;i<8;i++){setTimeout(()=>{const c=document.createElement('div');c.className='confetti';c.textContent=e[Math.floor(Math.random()*e.length)];c.style.left=(Math.random()*80+10)+'%';c.style.top=(Math.random()*30)+'%';document.body.appendChild(c);setTimeout(()=>c.remove(),1500);},i*100);}}
+
+    // Stats decrease over time
+    setInterval(()=>{
+      if(!isSleeping){
+        hunger=Math.max(0,hunger-1);
+        happiness=Math.max(0,happiness-0.5);
+        energy=Math.max(0,energy-0.3);
+        sleepiness=Math.max(0,sleepiness-0.4);
+        cleanliness=Math.max(0,cleanliness-0.3);
+        thirst=Math.max(0,thirst-0.6);
+        updateBars();
+
+        // Babett automatically goes to the room she needs!
+        if(currentAction) return;
+        if(thirst<18&&Math.random()<0.15&&currentRoom!=='kitchen'){
+          say("I'm SO thirsty! Going to the Kitchen! 💧");
+          playSound('sad');
+          setTimeout(()=>goFloor('kitchen'),1500);
+        } else if(hunger<18&&Math.random()<0.15&&currentRoom!=='kitchen'){
+          say("I'm SO hungry! Going to the Kitchen! 🍳");
+          playSound('sad');
+          setTimeout(()=>goFloor('kitchen'),1500);
+        } else if(sleepiness<22&&Math.random()<0.15&&currentRoom!=='bedroom'){
+          say("*yaaawn* So sleepy... going to Bedroom! 🛏️");
+          playSound('sad');
+          setTimeout(()=>goFloor('bedroom'),1500);
+        } else if(cleanliness<22&&Math.random()<0.15&&currentRoom!=='bathroom'){
+          say("I'm stinky! Going to the Bathroom! 🛁");
+          playSound('sad');
+          setTimeout(()=>goFloor('bathroom'),1500);
+        } else if(energy<12&&Math.random()<0.15&&currentRoom!=='bedroom'){
+          say("So tired... going to Bedroom! 🛏️");
+          setTimeout(()=>goFloor('bedroom'),1500);
+        } else if(happiness<22&&Math.random()<0.1){
+          const funOptions = [
+            {msg:"I wanna play! Going to the Yard! 🌳", room:'backyard'},
+            {msg:"Let's do tricks! Going to Game Room! 🎮", room:'gameroom'},
+          ];
+          const pick = funOptions[Math.floor(Math.random()*funOptions.length)];
+          if(currentRoom!==pick.room){
+            say(pick.msg); playSound('sad');
+            setTimeout(()=>goFloor(pick.room),1500);
+          }
+        }
+      }
+    },3000);
+
+    // Random chatter + room requests
+    setInterval(()=>{
+      if(!isSleeping&&!currentAction&&hunger>25&&happiness>25){
+        if(Math.random()<0.2){
+          // Sometimes Babett asks to go to a specific room just because she wants to!
+          const wantRooms = [
+            "Can we go to the Yard? I wanna play outside! 🌳",
+            "Ooh! Can we go to the Game Room? 🎮",
+            "I smell something yummy... Kitchen? 🍳",
+            "I wanna jump in the pool! Take me to the Yard! 🏊",
+            "Can I watch TV in the Living Room? 🛋️",
+            "I wanna do tricks! Game Room! 🎪",
+          ];
+          if(Math.random()<0.35){
+            say(wantRooms[Math.floor(Math.random()*wantRooms.length)]);
+            doAnimation('wiggle');
+          } else {
+            say(randomChatter[Math.floor(Math.random()*randomChatter.length)]);
+            if(Math.random()<0.3) doAnimation('wiggle');
+          }
+          setTimeout(hideSpeech,3500);
+        }
+      }
+    },8000);
+
+    // Save/load
+    function saveState(){localStorage.setItem('babett',JSON.stringify({hunger,happiness,energy,sleepiness,cleanliness,thirst,lastVisit:Date.now()}));}
+    function loadState(){const s=localStorage.getItem('babett');if(s){const d=JSON.parse(s);const h=(Date.now()-d.lastVisit)/(1000*60*60);hunger=Math.max(0,(d.hunger||70)-h*5);happiness=Math.max(0,(d.happiness||80)-h*3);energy=Math.min(100,(d.energy||90)+h*10);sleepiness=Math.max(0,(d.sleepiness||90)-h*4);cleanliness=Math.max(0,(d.cleanliness||85)-h*3);thirst=Math.max(0,(d.thirst||80)-h*6);updateBars();if(h>4){say("You're back! I missed you SO much!!");doAnimation('bounce');playSound('happy');}}updateBars();}
+    setInterval(saveState,10000);
+    loadState();
+
+    // Init room
+    goRoom('living');
+    setTimeout(()=>{const s=localStorage.getItem('babett');if(!s)say("Hi Lauren! I'm Babett! Tap me!");setTimeout(hideSpeech,3500);},500);
+  </script>
+</body>
+</html>
