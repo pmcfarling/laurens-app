@@ -1,0 +1,19 @@
+{
+  "name": "Doggy Daycare",
+  "short_name": "Doggy Daycare",
+  "description": "Take care of Babett the French Bulldog! Feed, play, and explore her 5-story house!",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#C49BE8",
+  "theme_color": "#C49BE8",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
